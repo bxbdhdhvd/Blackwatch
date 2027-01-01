@@ -1,0 +1,28 @@
+{
+  "actualEntityCount" : 1000000,
+  "backend" : "dictionary-scene",
+  "generatedAt" : "2027-01-01T18:08:03Z",
+  "measurementLimitNotes" : "Ran at requested entity count.",
+  "memory" : {
+    "baselineMallocBytes" : 82400,
+    "loadedMallocBytes" : 256253216,
+    "sceneMallocDeltaBytes" : 256170816
+  },
+  "metrics" : [
+    {
+      "entityCount" : 1000000,
+      "milliseconds" : 700.316042,
+      "name" : "spawn_mixed_scene",
+      "notes" : "Create entities with existential component arrays (mixed roles)"
+    },
+    {
+      "entityCount" : 1000000,
+      "milliseconds" : 242.624792,
+      "name" : "movement_system",
+      "notes" : "MovementSystem over scene.entities with get+update per entity"
+    }
+  ],
+  "repeats" : 3,
+  "requestedEntityCount" : 1000000,
+  "warmup" : 1
+}
