@@ -1,0 +1,71 @@
+{
+  "backend" : "sparse-set",
+  "cpu" : [
+    {
+      "milliseconds" : 468.904583,
+      "name" : "spawn_scene",
+      "notes" : "Create entities and attach role components",
+      "throughputPerSecond" : 2132630.040854175
+    },
+    {
+      "milliseconds" : 6.363166,
+      "name" : "iterate_transform",
+      "notes" : "Single-component mutable iteration",
+      "throughputPerSecond" : 157154473.10348338
+    },
+    {
+      "milliseconds" : 14.794083,
+      "name" : "iterate_movement",
+      "notes" : "Transform+Velocity system; only matching entities do work",
+      "throughputPerSecond" : 67594591.70264219
+    },
+    {
+      "milliseconds" : 28.111041,
+      "name" : "iterate_transform_velocity_renderable",
+      "notes" : "Three-component mutable iteration",
+      "throughputPerSecond" : 35573211.25176403
+    },
+    {
+      "milliseconds" : 25.982792,
+      "name" : "random_get_transform",
+      "notes" : "100k random Transform lookups",
+      "throughputPerSecond" : 3848701.094170326
+    },
+    {
+      "milliseconds" : 85.255584,
+      "name" : "structural_changes",
+      "notes" : "Despawn 5%, spawn replacements, add\/remove Lifetime",
+      "throughputPerSecond" : 11729436.983271385
+    }
+  ],
+  "cpuRenderPackMilliseconds" : 15.94175,
+  "entityCount" : 1000000,
+  "gpu" : {
+    "available" : true,
+    "computeMilliseconds" : 0.953083,
+    "deviceName" : "Apple Paravirtual device",
+    "instanceCount" : 905000,
+    "notes" : "Unified-memory shared buffer; upload is a CPU memcpy into the Metal buffer. Device is Apple Paravirtual device.",
+    "uploadMilliseconds" : 0.826333
+  },
+  "memory" : {
+    "baselineMallocBytes" : 85216,
+    "baselinePhysFootprintBytes" : 1508352,
+    "baselineResidentBytes" : 5898240,
+    "loadedMallocBytes" : 182278784,
+    "loadedPhysFootprintBytes" : 214419072,
+    "loadedResidentBytes" : 218710016,
+    "sceneMallocDeltaBytes" : 182193568,
+    "scenePhysFootprintDeltaBytes" : 212910720,
+    "sceneResidentDeltaBytes" : 212811776
+  },
+  "renderableCount" : 905000,
+  "repeats" : 5,
+  "storage" : {
+    "deserializeMilliseconds" : 497.563042,
+    "path" : "Benchmarks\/results\/sparse-set-snapshot.bin",
+    "serializeMilliseconds" : 792.327792,
+    "snapshotBytes" : 98110012
+  },
+  "warmup" : 2
+}

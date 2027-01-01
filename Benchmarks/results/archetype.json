@@ -1,0 +1,71 @@
+{
+  "backend" : "archetype",
+  "cpu" : [
+    {
+      "milliseconds" : 1751.209916,
+      "name" : "spawn_scene",
+      "notes" : "Create entities and attach role components",
+      "throughputPerSecond" : 571033.7697745197
+    },
+    {
+      "milliseconds" : 18.438792,
+      "name" : "iterate_transform",
+      "notes" : "Single-component mutable iteration",
+      "throughputPerSecond" : 54233487.74691965
+    },
+    {
+      "milliseconds" : 27.809833,
+      "name" : "iterate_movement",
+      "notes" : "Transform+Velocity system; only matching entities do work",
+      "throughputPerSecond" : 35958504.31751963
+    },
+    {
+      "milliseconds" : 40.144209,
+      "name" : "iterate_transform_velocity_renderable",
+      "notes" : "Three-component mutable iteration",
+      "throughputPerSecond" : 24910193.148904745
+    },
+    {
+      "milliseconds" : 26.060667,
+      "name" : "random_get_transform",
+      "notes" : "100k random Transform lookups",
+      "throughputPerSecond" : 3837200.329523416
+    },
+    {
+      "milliseconds" : 232.142,
+      "name" : "structural_changes",
+      "notes" : "Despawn 5%, spawn replacements, add\/remove Lifetime",
+      "throughputPerSecond" : 4307708.21307648
+    }
+  ],
+  "cpuRenderPackMilliseconds" : 15.553292,
+  "entityCount" : 1000000,
+  "gpu" : {
+    "available" : true,
+    "computeMilliseconds" : 1.229708,
+    "deviceName" : "Apple Paravirtual device",
+    "instanceCount" : 905000,
+    "notes" : "Unified-memory shared buffer; upload is a CPU memcpy into the Metal buffer. Device is Apple Paravirtual device.",
+    "uploadMilliseconds" : 0.935917
+  },
+  "memory" : {
+    "baselineMallocBytes" : 85216,
+    "baselinePhysFootprintBytes" : 1508352,
+    "baselineResidentBytes" : 5898240,
+    "loadedMallocBytes" : 154240000,
+    "loadedPhysFootprintBytes" : 167134784,
+    "loadedResidentBytes" : 171442176,
+    "sceneMallocDeltaBytes" : 154154784,
+    "scenePhysFootprintDeltaBytes" : 165626432,
+    "sceneResidentDeltaBytes" : 165543936
+  },
+  "renderableCount" : 905000,
+  "repeats" : 5,
+  "storage" : {
+    "deserializeMilliseconds" : 1761.307417,
+    "path" : "Benchmarks\/results\/archetype-snapshot.bin",
+    "serializeMilliseconds" : 712.729208,
+    "snapshotBytes" : 98110012
+  },
+  "warmup" : 2
+}
