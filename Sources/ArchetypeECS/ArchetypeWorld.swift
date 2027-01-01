@@ -68,10 +68,19 @@ public final class ArchetypeWorld: WorldBackend {
     }
 
     public func clear() {
-        generations.removeAll(keepingCapacity: true)
-        alive.removeAll(keepingCapacity: true)
+        for i in generations.indices {
+            if alive[i] == 1 {
+                generations[i] &+= 1
+                if generations[i] == 0 { generations[i] = 1 }
+            }
+            alive[i] = 0
+            locations[i] = EntityLocation(archetype: -1, row: -1)
+        }
         freeList.removeAll(keepingCapacity: true)
-        locations.removeAll(keepingCapacity: true)
+        freeList.reserveCapacity(generations.count)
+        for i in generations.indices {
+            freeList.append(UInt32(i))
+        }
         liveCount = 0
         for archetype in archetypes {
             archetype.entities.removeAll(keepingCapacity: true)
@@ -97,6 +106,34 @@ public final class ArchetypeWorld: WorldBackend {
         }
         empty.entities.append(entity)
         return entity
+    }
+
+    public func restoreEntity(index: UInt32, generation: UInt32) -> Entity {
+        ensureSlot(index)
+        precondition(alive[Int(index)] == 0, "restoreEntity reused a live slot")
+        alive[Int(index)] = 1
+        generations[Int(index)] = generation == 0 ? 1 : generation
+        liveCount += 1
+        let entity = Entity(index: index, generation: generations[Int(index)])
+        let empty = archetypes[0]
+        locations[Int(index)] = EntityLocation(archetype: 0, row: Int32(empty.entities.count))
+        empty.entities.append(entity)
+        return entity
+    }
+
+    public func endRestore() {
+        freeList.removeAll(keepingCapacity: true)
+        for i in alive.indices where alive[i] == 0 {
+            freeList.append(UInt32(i))
+        }
+    }
+
+    private func ensureSlot(_ index: UInt32) {
+        while generations.count <= Int(index) {
+            generations.append(1)
+            alive.append(0)
+            locations.append(EntityLocation(archetype: -1, row: -1))
+        }
     }
 
     public func destroyEntity(_ entity: Entity) {

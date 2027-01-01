@@ -2,59 +2,59 @@
   "backend" : "sparse-set",
   "cpu" : [
     {
-      "milliseconds" : 468.904583,
+      "milliseconds" : 477.275208,
       "name" : "spawn_scene",
       "notes" : "Create entities and attach role components",
-      "throughputPerSecond" : 2132630.040854175
+      "throughputPerSecond" : 2095227.2048457207
     },
     {
-      "milliseconds" : 6.363166,
+      "milliseconds" : 7.891708,
       "name" : "iterate_transform",
       "notes" : "Single-component mutable iteration",
-      "throughputPerSecond" : 157154473.10348338
+      "throughputPerSecond" : 126715281.40676263
     },
     {
-      "milliseconds" : 14.794083,
+      "milliseconds" : 14.979792,
       "name" : "iterate_movement",
       "notes" : "Transform+Velocity system; only matching entities do work",
-      "throughputPerSecond" : 67594591.70264219
+      "throughputPerSecond" : 66756601.159749076
     },
     {
-      "milliseconds" : 28.111041,
+      "milliseconds" : 30.902542,
       "name" : "iterate_transform_velocity_renderable",
       "notes" : "Three-component mutable iteration",
-      "throughputPerSecond" : 35573211.25176403
+      "throughputPerSecond" : 32359797.456144545
     },
     {
-      "milliseconds" : 25.982792,
+      "milliseconds" : 26.622333,
       "name" : "random_get_transform",
       "notes" : "100k random Transform lookups",
-      "throughputPerSecond" : 3848701.094170326
+      "throughputPerSecond" : 3756244.8039396093
     },
     {
-      "milliseconds" : 85.255584,
+      "milliseconds" : 90.957833,
       "name" : "structural_changes",
       "notes" : "Despawn 5%, spawn replacements, add\/remove Lifetime",
-      "throughputPerSecond" : 11729436.983271385
+      "throughputPerSecond" : 10994105.367483854
     }
   ],
-  "cpuRenderPackMilliseconds" : 15.94175,
+  "cpuRenderPackMilliseconds" : 15.706458,
   "entityCount" : 1000000,
   "gpu" : {
     "available" : true,
-    "computeMilliseconds" : 0.953083,
+    "computeMilliseconds" : 1.653,
     "deviceName" : "Apple Paravirtual device",
     "instanceCount" : 905000,
     "notes" : "Unified-memory shared buffer; upload is a CPU memcpy into the Metal buffer. Device is Apple Paravirtual device.",
-    "uploadMilliseconds" : 0.826333
+    "uploadMilliseconds" : 0.974375
   },
   "memory" : {
     "baselineMallocBytes" : 85216,
-    "baselinePhysFootprintBytes" : 1508352,
-    "baselineResidentBytes" : 5898240,
+    "baselinePhysFootprintBytes" : 1491968,
+    "baselineResidentBytes" : 5881856,
     "loadedMallocBytes" : 182278784,
-    "loadedPhysFootprintBytes" : 214419072,
-    "loadedResidentBytes" : 218710016,
+    "loadedPhysFootprintBytes" : 214402688,
+    "loadedResidentBytes" : 218693632,
     "sceneMallocDeltaBytes" : 182193568,
     "scenePhysFootprintDeltaBytes" : 212910720,
     "sceneResidentDeltaBytes" : 212811776
@@ -62,9 +62,9 @@
   "renderableCount" : 905000,
   "repeats" : 5,
   "storage" : {
-    "deserializeMilliseconds" : 497.563042,
+    "deserializeMilliseconds" : 538.234416,
     "path" : "Benchmarks\/results\/sparse-set-snapshot.bin",
-    "serializeMilliseconds" : 792.327792,
+    "serializeMilliseconds" : 852.842583,
     "snapshotBytes" : 98110012
   },
   "warmup" : 2

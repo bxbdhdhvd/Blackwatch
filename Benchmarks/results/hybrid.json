@@ -2,69 +2,69 @@
   "backend" : "hybrid",
   "cpu" : [
     {
-      "milliseconds" : 553.830167,
+      "milliseconds" : 541.952375,
       "name" : "spawn_scene",
       "notes" : "Create entities and attach role components",
-      "throughputPerSecond" : 1805607.674671864
+      "throughputPerSecond" : 1845180.5843640782
     },
     {
-      "milliseconds" : 6.92925,
+      "milliseconds" : 6.522291,
       "name" : "iterate_transform",
       "notes" : "Single-component mutable iteration",
-      "throughputPerSecond" : 144315762.88920158
+      "throughputPerSecond" : 153320359.3645239
     },
     {
-      "milliseconds" : 34.487917,
+      "milliseconds" : 34.819833,
       "name" : "iterate_movement",
       "notes" : "Transform+Velocity system; only matching entities do work",
-      "throughputPerSecond" : 28995662.45186684
+      "throughputPerSecond" : 28719264.678839784
     },
     {
-      "milliseconds" : 53.575125,
+      "milliseconds" : 47.033708,
       "name" : "iterate_transform_velocity_renderable",
       "notes" : "Three-component mutable iteration",
-      "throughputPerSecond" : 18665378.755532533
+      "throughputPerSecond" : 21261347.287353996
     },
     {
-      "milliseconds" : 21.190458,
+      "milliseconds" : 23.24725,
       "name" : "random_get_transform",
       "notes" : "100k random Transform lookups",
-      "throughputPerSecond" : 4719105.1746026445
+      "throughputPerSecond" : 4301584.05832948
     },
     {
-      "milliseconds" : 110.730959,
+      "milliseconds" : 107.605417,
       "name" : "structural_changes",
       "notes" : "Despawn 5%, spawn replacements, add\/remove Lifetime",
-      "throughputPerSecond" : 9030898.034577664
+      "throughputPerSecond" : 9293212.441154333
     }
   ],
-  "cpuRenderPackMilliseconds" : 30.833625,
+  "cpuRenderPackMilliseconds" : 32.185334,
   "entityCount" : 1000000,
   "gpu" : {
     "available" : true,
-    "computeMilliseconds" : 1.009458,
+    "computeMilliseconds" : 1.315042,
     "deviceName" : "Apple Paravirtual device",
     "instanceCount" : 905000,
     "notes" : "Unified-memory shared buffer; upload is a CPU memcpy into the Metal buffer. Device is Apple Paravirtual device.",
-    "uploadMilliseconds" : 0.834625
+    "uploadMilliseconds" : 0.855042
   },
   "memory" : {
     "baselineMallocBytes" : 85216,
-    "baselinePhysFootprintBytes" : 1508352,
-    "baselineResidentBytes" : 5898240,
+    "baselinePhysFootprintBytes" : 1491968,
+    "baselineResidentBytes" : 5881856,
     "loadedMallocBytes" : 196958864,
-    "loadedPhysFootprintBytes" : 223151744,
-    "loadedResidentBytes" : 227442688,
+    "loadedPhysFootprintBytes" : 223118976,
+    "loadedResidentBytes" : 227409920,
     "sceneMallocDeltaBytes" : 196873648,
-    "scenePhysFootprintDeltaBytes" : 221643392,
-    "sceneResidentDeltaBytes" : 221544448
+    "scenePhysFootprintDeltaBytes" : 221627008,
+    "sceneResidentDeltaBytes" : 221528064
   },
   "renderableCount" : 905000,
   "repeats" : 5,
   "storage" : {
-    "deserializeMilliseconds" : 619.489792,
+    "deserializeMilliseconds" : 599.615,
     "path" : "Benchmarks\/results\/hybrid-snapshot.bin",
-    "serializeMilliseconds" : 799.647333,
+    "serializeMilliseconds" : 777.784584,
     "snapshotBytes" : 98110012
   },
   "warmup" : 2

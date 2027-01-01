@@ -32,6 +32,10 @@ public protocol WorldBackend: AnyObject {
     func clear()
 
     func createEntity() -> Entity
+    /// Recreates a snapshotted handle, including unused slots below `index`.
+    func restoreEntity(index: UInt32, generation: UInt32) -> Entity
+    /// Rebuilds the free list after a batch of `restoreEntity` calls.
+    func endRestore()
     func destroyEntity(_ entity: Entity)
     func isAlive(_ entity: Entity) -> Bool
 

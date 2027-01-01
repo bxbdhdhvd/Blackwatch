@@ -61,6 +61,20 @@ final class WorldAgreementTests: XCTestCase {
         checkStale(ArchetypeWorld())
         checkStale(HybridWorld())
     }
+
+    func testClearInvalidatesHandles() {
+        checkClearInvalidates(SparseSetWorld())
+        checkClearInvalidates(ArchetypeWorld())
+        checkClearInvalidates(HybridWorld())
+    }
+
+    func testSnapshotPreservesIdentitiesAndTargets() {
+        let sparse = snapshotIdentityTrace(SparseSetWorld())
+        XCTAssertEqual(sparse, snapshotIdentityTrace(ArchetypeWorld()))
+        XCTAssertEqual(sparse, snapshotIdentityTrace(HybridWorld()))
+        XCTAssertTrue(sparse.contains("targetAlive:true"))
+        XCTAssertTrue(sparse.contains("staleAlive:false"))
+    }
 }
 
 private func createDestroyTrace<W: WorldBackend>(_ world: W) -> [String] {
@@ -205,6 +219,14 @@ private func systemTrace<W: WorldBackend>(_ world: W) -> String {
     return "px:\(pxMilli)|hp:\(hpMilli)|e:\(world.entityCount)"
 }
 
+extension WorldBackend {
+    fileprivate func forEachEntityCollect() -> [Entity] {
+        var entities: [Entity] = []
+        forEachEntity { entities.append($0) }
+        return entities
+    }
+}
+
 private func checkStale<W: WorldBackend>(_ world: W) {
     let e = world.createEntity()
     world.add(Team(id: 3), to: e)
@@ -213,4 +235,46 @@ private func checkStale<W: WorldBackend>(_ world: W) {
     XCTAssertNil(world.get(Team.self, from: e))
     world.add(Team(id: 9), to: e)
     XCTAssertNil(world.get(Team.self, from: e))
+}
+
+private func checkClearInvalidates<W: WorldBackend>(_ world: W) {
+    let original = world.createEntity()
+    world.add(Transform(px: 4), to: original)
+    world.clear()
+    XCTAssertFalse(world.isAlive(original))
+    XCTAssertEqual(world.entityCount, 0)
+    let reused = world.createEntity()
+    XCTAssertEqual(reused.index, original.index)
+    XCTAssertNotEqual(reused.generation, original.generation)
+    XCTAssertFalse(world.isAlive(original))
+    XCTAssertNil(world.get(Transform.self, from: original))
+}
+
+private func snapshotIdentityTrace<W: WorldBackend>(_ world: W) -> String {
+    let first = world.createEntity()
+    world.add(Transform(px: 1), to: first)
+    let target = world.createEntity()
+    world.add(Transform(px: 2), to: target)
+    world.destroyEntity(first)
+    let recycled = world.createEntity()
+    world.add(AIState(targetIndex: Int32(target.index)), to: recycled)
+    world.add(Transform(px: 3), to: recycled)
+
+    let bytes = SceneSnapshot.serialize(world)
+    let restored = W()
+    SceneSnapshot.deserialize(bytes, into: restored)
+
+    let restoredRecycled = Entity(index: recycled.index, generation: recycled.generation)
+    let restoredTarget = Entity(index: target.index, generation: target.generation)
+    let ai = restored.get(AIState.self, from: restoredRecycled)
+    let targetIndex = ai?.targetIndex ?? -1
+    let resolved = restored.forEachEntityCollect().first { $0.index == UInt32(targetIndex) }
+    return [
+        "recycledAlive:\(restored.isAlive(restoredRecycled))",
+        "targetAlive:\(restored.isAlive(restoredTarget))",
+        "staleAlive:\(restored.isAlive(first))",
+        "targetIndex:\(targetIndex)",
+        "resolved:\(resolved?.generation ?? 0)",
+        "count:\(restored.entityCount)",
+    ].joined(separator: "|")
 }

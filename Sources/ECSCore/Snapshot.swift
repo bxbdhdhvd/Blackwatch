@@ -52,9 +52,7 @@ public enum SceneSnapshot {
                 let index: UInt32 = read(raw, offset: &offset)
                 let generation: UInt32 = read(raw, offset: &offset)
                 let mask: UInt64 = read(raw, offset: &offset)
-                let entity = world.createEntity()
-                _ = index
-                _ = generation
+                let entity = world.restoreEntity(index: index, generation: generation)
                 if mask & componentBit(Transform.self) != 0 {
                     let c: Transform = read(raw, offset: &offset)
                     world.add(c, to: entity)
@@ -88,6 +86,7 @@ public enum SceneSnapshot {
                     world.add(c, to: entity)
                 }
             }
+            world.endRestore()
         }
     }
 
