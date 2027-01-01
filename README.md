@@ -37,6 +37,6 @@ Scripts/run-benchmarks.sh 500000
 
 Each backend can also run alone, for example `--backend archetype`.
 
-The large-scene workload uses a mixed population of static props, NPCs, projectiles, debris, and logic entities with Transform, Velocity, Health, Team, Renderable, AIState, PhysicsBody, and Lifetime. It measures spawn, single-component iteration, multi-component systems, random gets, structural changes, resident/allocated memory, snapshot size and serialize time, CPU render packing, and a Metal upload/compute pass over the packed instances.
+The large-scene workload uses a mixed population of static props, NPCs, projectiles, debris, and logic entities with Transform, Velocity, Health, Team, Renderable, AIState, PhysicsBody, and Lifetime. It measures spawn, single-component iteration, multi-component systems, Health/AI/physics mutation, lifetime countdown, lifetime expiry despawn, random gets, structural changes, resident/allocated memory, snapshot size and serialize time, CPU render packing, and a Metal upload/compute pass over the packed instances.
 
 See `Benchmarks/results/comparison.md` for the latest numbers.

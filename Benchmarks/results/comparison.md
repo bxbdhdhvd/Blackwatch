@@ -3,7 +3,7 @@
 Large-scene benchmark of Sparse Set, Archetype, and Hybrid ECS backends.
 
 - Entities: 1000000
-- Generated: 2027-01-01T16:40:56Z
+- Generated: 2027-01-01T17:05:09Z
 - Build: release (`swift build -c release`)
 - macOS release build, machine arm64, Swift ECS comparison. GPU device is reported in each backend result. Each backend ran in its own process so memory samples are isolated.
 
@@ -15,6 +15,11 @@ Large-scene benchmark of Sparse Set, Archetype, and Hybrid ECS backends.
 | Single-component iteration | hybrid |
 | Movement system (Transform+Velocity) | sparse-set |
 | Three-component iteration | sparse-set |
+| Health mutation | hybrid |
+| AI mutation | hybrid |
+| Physics mutation | sparse-set |
+| Lifetime countdown | hybrid |
+| Lifetime expiry despawn | archetype |
 | Random component get | hybrid |
 | Structural changes | sparse-set |
 | Scene malloc delta | archetype |
@@ -27,12 +32,17 @@ Large-scene benchmark of Sparse Set, Archetype, and Hybrid ECS backends.
 
 | Operation | Sparse Set ms | Archetype ms | Hybrid ms |
 | --- | ---: | ---: | ---: |
-| spawn_scene | 477.275 | 1804.222 | 541.952 |
-| iterate_transform | 7.892 | 17.037 | 6.522 |
-| iterate_movement | 14.980 | 28.950 | 34.820 |
-| iterate_transform_velocity_renderable | 30.903 | 42.431 | 47.034 |
-| random_get_transform | 26.622 | 27.120 | 23.247 |
-| structural_changes | 90.958 | 232.200 | 107.605 |
+| spawn_scene | 480.376 | 1772.167 | 562.735 |
+| iterate_transform | 7.607 | 16.920 | 6.352 |
+| iterate_movement | 15.749 | 27.112 | 33.499 |
+| iterate_transform_velocity_renderable | 33.210 | 39.761 | 47.099 |
+| health_mutation | 2.541 | 5.956 | 2.503 |
+| ai_mutation | 1.945 | 4.434 | 1.904 |
+| physics_mutation | 3.488 | 6.354 | 8.172 |
+| lifetime_countdown | 1.180 | 2.513 | 1.040 |
+| lifetime_expiry | 30.852 | 20.240 | 33.491 |
+| random_get_transform | 24.658 | 27.330 | 23.724 |
+| structural_changes | 97.278 | 226.002 | 106.476 |
 
 ## Memory (loaded scene)
 
@@ -40,17 +50,17 @@ Memory is sampled once per isolated process immediately after loading the scene,
 
 | Backend | RSS loaded | RSS delta | Phys footprint delta | Malloc delta |
 | --- | ---: | ---: | ---: | ---: |
-| sparse-set | 218693632 | 212811776 | 212910720 | 182193568 |
-| archetype | 171409408 | 165527552 | 165610048 | 154154848 |
-| hybrid | 227409920 | 221528064 | 221627008 | 196873648 |
+| sparse-set | 218759168 | 212860928 | 212943488 | 182193568 |
+| archetype | 171343872 | 165445632 | 165544512 | 154154720 |
+| hybrid | 227344384 | 221446144 | 221545088 | 196873648 |
 
 ## Storage (serialized snapshot)
 
 | Backend | Bytes on disk | Serialize ms | Deserialize ms |
 | --- | ---: | ---: | ---: |
-| sparse-set | 98110012 | 852.843 | 538.234 |
-| archetype | 98110012 | 679.961 | 1791.773 |
-| hybrid | 98110012 | 777.785 | 599.615 |
+| sparse-set | 95822192 | 831.328 | 545.318 |
+| archetype | 95822192 | 709.278 | 1829.255 |
+| hybrid | 95822192 | 773.053 | 614.346 |
 
 Snapshot size uses one common binary format, so disk bytes measure scene content. Serialize/deserialize time measures how each backend walks and rebuilds storage.
 
@@ -60,9 +70,9 @@ Metal device: Apple Paravirtual device. The ECS itself is CPU-side. GPU numbers 
 
 | Backend | CPU pack ms | GPU upload ms | GPU compute ms | Instances |
 | --- | ---: | ---: | ---: | ---: |
-| sparse-set | 15.706 | 0.974 | 1.653 | 905000 |
-| archetype | 14.574 | 0.807 | 1.827 | 905000 |
-| hybrid | 32.185 | 0.855 | 1.315 | 905000 |
+| sparse-set | 16.808 | 0.862 | 1.175 | 883042 |
+| archetype | 14.914 | 0.818 | 0.951 | 883042 |
+| hybrid | 34.292 | 0.874 | 1.158 | 883042 |
 
 Unified-memory shared buffer; upload is a CPU memcpy into the Metal buffer. Device is Apple Paravirtual device.
 
@@ -72,6 +82,7 @@ On this 1000000-entity mixed scene:
 
 - Spawn winner: sparse-set. Structural-change winner: sparse-set. Sparse-set storage avoids archetype moves; archetype add/remove copies an entity into another table.
 - Single-component iteration winner: hybrid. Movement-system winner: sparse-set. Three-component winner: sparse-set.
+- Health winner: hybrid. AI winner: hybrid. Physics winner: sparse-set. Lifetime countdown winner: hybrid. Lifetime expiry winner: archetype.
 - Memory winner (malloc delta): archetype. Contiguous archetype columns avoid a sparse index per component type.
 - Serialize winner: archetype. Deserialize winner: sparse-set. Snapshot size: tie (common snapshot format).
 - CPU render-pack winner: archetype. Hybrid pays extra sparse lookups while gathering Transform+Renderable.

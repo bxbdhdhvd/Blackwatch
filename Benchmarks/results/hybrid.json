@@ -2,70 +2,100 @@
   "backend" : "hybrid",
   "cpu" : [
     {
-      "milliseconds" : 541.952375,
+      "milliseconds" : 562.734708,
       "name" : "spawn_scene",
       "notes" : "Create entities and attach role components",
-      "throughputPerSecond" : 1845180.5843640782
+      "throughputPerSecond" : 1777036.2939831323
     },
     {
-      "milliseconds" : 6.522291,
+      "milliseconds" : 6.351541,
       "name" : "iterate_transform",
       "notes" : "Single-component mutable iteration",
-      "throughputPerSecond" : 153320359.3645239
+      "throughputPerSecond" : 157442107.35630926
     },
     {
-      "milliseconds" : 34.819833,
+      "milliseconds" : 33.499208,
       "name" : "iterate_movement",
       "notes" : "Transform+Velocity system; only matching entities do work",
-      "throughputPerSecond" : 28719264.678839784
+      "throughputPerSecond" : 29851452.01044753
     },
     {
-      "milliseconds" : 47.033708,
+      "milliseconds" : 47.099208,
       "name" : "iterate_transform_velocity_renderable",
       "notes" : "Three-component mutable iteration",
-      "throughputPerSecond" : 21261347.287353996
+      "throughputPerSecond" : 21231779.523766093
     },
     {
-      "milliseconds" : 23.24725,
+      "milliseconds" : 2.502959,
+      "name" : "health_mutation",
+      "notes" : "HealthRegenSystem: combat tick plus regen",
+      "throughputPerSecond" : 399527119.7011217
+    },
+    {
+      "milliseconds" : 1.904166,
+      "name" : "ai_mutation",
+      "notes" : "AISystem: cooldown, stance, target, aggression",
+      "throughputPerSecond" : 525164297.6505199
+    },
+    {
+      "milliseconds" : 8.171917,
+      "name" : "physics_mutation",
+      "notes" : "PhysicsSystem: friction, gravity, body flags",
+      "throughputPerSecond" : 122370307.97057776
+    },
+    {
+      "milliseconds" : 1.039625,
+      "name" : "lifetime_countdown",
+      "notes" : "LifetimeCountdownSystem at 1\/60 s",
+      "throughputPerSecond" : 961885295.17855
+    },
+    {
+      "milliseconds" : 33.491209,
+      "name" : "lifetime_expiry",
+      "notes" : "1.0 s lifetime step, then despawn remaining <= 0",
+      "throughputPerSecond" : 29858581.695274122
+    },
+    {
+      "milliseconds" : 23.72375,
       "name" : "random_get_transform",
       "notes" : "100k random Transform lookups",
-      "throughputPerSecond" : 4301584.05832948
+      "throughputPerSecond" : 4215185.204699932
     },
     {
-      "milliseconds" : 107.605417,
+      "milliseconds" : 106.476041,
       "name" : "structural_changes",
       "notes" : "Despawn 5%, spawn replacements, add\/remove Lifetime",
-      "throughputPerSecond" : 9293212.441154333
+      "throughputPerSecond" : 9391784.20429813
     }
   ],
-  "cpuRenderPackMilliseconds" : 32.185334,
+  "cpuRenderPackMilliseconds" : 34.29225,
   "entityCount" : 1000000,
   "gpu" : {
     "available" : true,
-    "computeMilliseconds" : 1.315042,
+    "computeMilliseconds" : 1.158459,
     "deviceName" : "Apple Paravirtual device",
-    "instanceCount" : 905000,
+    "instanceCount" : 883042,
     "notes" : "Unified-memory shared buffer; upload is a CPU memcpy into the Metal buffer. Device is Apple Paravirtual device.",
-    "uploadMilliseconds" : 0.855042
+    "uploadMilliseconds" : 0.873541
   },
   "memory" : {
     "baselineMallocBytes" : 85216,
     "baselinePhysFootprintBytes" : 1491968,
-    "baselineResidentBytes" : 5881856,
+    "baselineResidentBytes" : 5898240,
     "loadedMallocBytes" : 196958864,
-    "loadedPhysFootprintBytes" : 223118976,
-    "loadedResidentBytes" : 227409920,
+    "loadedPhysFootprintBytes" : 223037056,
+    "loadedResidentBytes" : 227344384,
     "sceneMallocDeltaBytes" : 196873648,
-    "scenePhysFootprintDeltaBytes" : 221627008,
-    "sceneResidentDeltaBytes" : 221528064
+    "scenePhysFootprintDeltaBytes" : 221545088,
+    "sceneResidentDeltaBytes" : 221446144
   },
-  "renderableCount" : 905000,
+  "renderableCount" : 883042,
   "repeats" : 5,
   "storage" : {
-    "deserializeMilliseconds" : 599.615,
+    "deserializeMilliseconds" : 614.345709,
     "path" : "Benchmarks\/results\/hybrid-snapshot.bin",
-    "serializeMilliseconds" : 777.784584,
-    "snapshotBytes" : 98110012
+    "serializeMilliseconds" : 773.052792,
+    "snapshotBytes" : 95822192
   },
   "warmup" : 2
 }

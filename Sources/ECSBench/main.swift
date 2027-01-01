@@ -199,6 +199,11 @@ func run<W: WorldBackend>(_ type: W.Type, options: Options) -> BackendResult {
     var iterateTransform: [Double] = []
     var iterateMove: [Double] = []
     var iterateTriple: [Double] = []
+    var iterateHealth: [Double] = []
+    var iterateAI: [Double] = []
+    var iteratePhysics: [Double] = []
+    var iterateLifetime: [Double] = []
+    var lifetimeExpiry: [Double] = []
     var randomGet: [Double] = []
     var structural: [Double] = []
     var serializeTimes: [Double] = []
@@ -233,6 +238,32 @@ func run<W: WorldBackend>(_ type: W.Type, options: Options) -> BackendResult {
                 t.py += v.vy * 0.0001
                 r.lod = r.lod
             }
+        })
+
+        var health = HealthRegenSystem<W>()
+        iterateHealth.append(Timing.milliseconds {
+            world.run(&health, deltaTime: 1.0 / 60.0)
+        })
+
+        var ai = AISystem<W>()
+        iterateAI.append(Timing.milliseconds {
+            world.run(&ai, deltaTime: 1.0 / 60.0)
+        })
+
+        var physics = PhysicsSystem<W>()
+        iteratePhysics.append(Timing.milliseconds {
+            world.run(&physics, deltaTime: 1.0 / 60.0)
+        })
+
+        var lifetime = LifetimeCountdownSystem<W>()
+        iterateLifetime.append(Timing.milliseconds {
+            world.run(&lifetime, deltaTime: 1.0 / 60.0)
+        })
+
+        lifetimeExpiry.append(Timing.milliseconds {
+            // One-second step so a slice of projectile lifetimes actually expire.
+            world.run(&lifetime, deltaTime: 1.0)
+            _ = LifetimeExpiry.despawnExpired(in: world)
         })
 
         var rng = SceneRNG(seed: 99)
@@ -298,6 +329,11 @@ func run<W: WorldBackend>(_ type: W.Type, options: Options) -> BackendResult {
             metric("iterate_transform", iterateTransform, ops: n, notes: "Single-component mutable iteration"),
             metric("iterate_movement", iterateMove, ops: n, notes: "Transform+Velocity system; only matching entities do work"),
             metric("iterate_transform_velocity_renderable", iterateTriple, ops: n, notes: "Three-component mutable iteration"),
+            metric("health_mutation", iterateHealth, ops: n, notes: "HealthRegenSystem: combat tick plus regen"),
+            metric("ai_mutation", iterateAI, ops: n, notes: "AISystem: cooldown, stance, target, aggression"),
+            metric("physics_mutation", iteratePhysics, ops: n, notes: "PhysicsSystem: friction, gravity, body flags"),
+            metric("lifetime_countdown", iterateLifetime, ops: n, notes: "LifetimeCountdownSystem at 1/60 s"),
+            metric("lifetime_expiry", lifetimeExpiry, ops: n, notes: "1.0 s lifetime step, then despawn remaining <= 0"),
             metric("random_get_transform", randomGet, ops: 100_000, notes: "100k random Transform lookups"),
             metric("structural_changes", structural, ops: n, notes: "Despawn 5%, spawn replacements, add/remove Lifetime"),
         ],
@@ -418,6 +454,11 @@ func renderSummary(_ comparison: ComparisonFile) -> String {
     lines.append("| Single-component iteration | \(winnerCPU("iterate_transform")) |")
     lines.append("| Movement system (Transform+Velocity) | \(winnerCPU("iterate_movement")) |")
     lines.append("| Three-component iteration | \(winnerCPU("iterate_transform_velocity_renderable")) |")
+    lines.append("| Health mutation | \(winnerCPU("health_mutation")) |")
+    lines.append("| AI mutation | \(winnerCPU("ai_mutation")) |")
+    lines.append("| Physics mutation | \(winnerCPU("physics_mutation")) |")
+    lines.append("| Lifetime countdown | \(winnerCPU("lifetime_countdown")) |")
+    lines.append("| Lifetime expiry despawn | \(winnerCPU("lifetime_expiry")) |")
     lines.append("| Random component get | \(winnerCPU("random_get_transform")) |")
     lines.append("| Structural changes | \(winnerCPU("structural_changes")) |")
     lines.append("| Scene malloc delta | \(winnerMem()) |")
@@ -435,6 +476,11 @@ func renderSummary(_ comparison: ComparisonFile) -> String {
         "iterate_transform",
         "iterate_movement",
         "iterate_transform_velocity_renderable",
+        "health_mutation",
+        "ai_mutation",
+        "physics_mutation",
+        "lifetime_countdown",
+        "lifetime_expiry",
         "random_get_transform",
         "structural_changes",
     ]
@@ -496,6 +542,7 @@ func renderSummary(_ comparison: ComparisonFile) -> String {
     lines.append("")
     lines.append("- Spawn winner: \(winnerCPU("spawn_scene")). Structural-change winner: \(winnerCPU("structural_changes")). Sparse-set storage avoids archetype moves; archetype add/remove copies an entity into another table.")
     lines.append("- Single-component iteration winner: \(winnerCPU("iterate_transform")). Movement-system winner: \(winnerCPU("iterate_movement")). Three-component winner: \(winnerCPU("iterate_transform_velocity_renderable")).")
+    lines.append("- Health winner: \(winnerCPU("health_mutation")). AI winner: \(winnerCPU("ai_mutation")). Physics winner: \(winnerCPU("physics_mutation")). Lifetime countdown winner: \(winnerCPU("lifetime_countdown")). Lifetime expiry winner: \(winnerCPU("lifetime_expiry")).")
     lines.append("- Memory winner (malloc delta): \(winnerMem()). Contiguous archetype columns avoid a sparse index per component type.")
     lines.append("- Serialize winner: \(winnerSerialize()). Deserialize winner: \(winnerDeserialize()). Snapshot size: \(winnerStorage()).")
     lines.append("- CPU render-pack winner: \(winnerPack()). Hybrid pays extra sparse lookups while gathering Transform+Renderable.")

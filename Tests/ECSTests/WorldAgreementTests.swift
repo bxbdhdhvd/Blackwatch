@@ -208,15 +208,29 @@ private func systemTrace<W: WorldBackend>(_ world: W) -> String {
     _ = SceneBuilder.spawn(into: world, config: SceneConfig(entityCount: 400, seed: 5))
     var movement = MovementSystem<W>()
     var health = HealthRegenSystem<W>()
+    var ai = AISystem<W>()
+    var physics = PhysicsSystem<W>()
+    var lifetime = LifetimeCountdownSystem<W>()
     for _ in 0..<8 {
         world.run(&movement, deltaTime: 1.0 / 60.0)
         world.run(&health, deltaTime: 1.0 / 60.0)
+        world.run(&ai, deltaTime: 1.0 / 60.0)
+        world.run(&physics, deltaTime: 1.0 / 60.0)
+        world.run(&lifetime, deltaTime: 1.0 / 60.0)
     }
+    world.run(&lifetime, deltaTime: 1.0)
+    let expired = LifetimeExpiry.despawnExpired(in: world)
     var pxMilli = 0
     var hpMilli = 0
+    var aiMilli = 0
+    var physMilli = 0
+    var lifeMilli = 0
     world.forEach(Transform.self) { _, t in pxMilli += Int(((t.px + t.py + t.pz) * 1000).rounded()) }
     world.forEach(Health.self) { _, h in hpMilli += Int((h.current * 1000).rounded()) }
-    return "px:\(pxMilli)|hp:\(hpMilli)|e:\(world.entityCount)"
+    world.forEach(AIState.self) { _, a in aiMilli += Int((a.aggression * 1000).rounded()) + Int(a.state) + Int(a.targetIndex) }
+    world.forEach(PhysicsBody.self) { _, b in physMilli += Int(b.flags) + Int((b.mass * 1000).rounded()) }
+    world.forEach(Lifetime.self) { _, l in lifeMilli += Int((l.remaining * 1000).rounded()) }
+    return "px:\(pxMilli)|hp:\(hpMilli)|ai:\(aiMilli)|phys:\(physMilli)|life:\(lifeMilli)|expired:\(expired)|e:\(world.entityCount)"
 }
 
 extension WorldBackend {

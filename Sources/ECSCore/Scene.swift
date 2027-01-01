@@ -139,16 +139,80 @@ public struct MovementSystem<W: WorldBackend>: System {
     }
 }
 
-/// Regenerates health. Single-component system iteration.
+/// Applies a combat tick and regeneration so every Health value changes.
 public struct HealthRegenSystem<W: WorldBackend>: System {
     public typealias World = W
     public init() {}
 
     public mutating func update(world: W, deltaTime: Float) {
         world.forEachMut(Health.self) { _, health in
+            health.current -= 0.25
+            if health.current < 0 { health.current = 0 }
             if health.current < health.max {
                 health.current = min(health.max, health.current + health.regen * deltaTime)
             }
         }
+    }
+}
+
+/// Updates NPC AI state: cooldown, stance, and a local target index.
+public struct AISystem<W: WorldBackend>: System {
+    public typealias World = W
+    public init() {}
+
+    public mutating func update(world: W, deltaTime: Float) {
+        world.forEachMut(AIState.self) { entity, ai in
+            ai.cooldown = max(0, ai.cooldown - deltaTime)
+            ai.state = ai.aggression > 0.5 ? 2 : 1
+            if ai.targetIndex < 0 {
+                ai.targetIndex = Int32(entity.index)
+            }
+            ai.aggression = min(1, ai.aggression + 0.001)
+        }
+    }
+}
+
+/// Applies friction and gravity using PhysicsBody, and marks the body as simulated.
+public struct PhysicsSystem<W: WorldBackend>: System {
+    public typealias World = W
+    public init() {}
+
+    public mutating func update(world: W, deltaTime: Float) {
+        world.forEachMut(Velocity.self, PhysicsBody.self) { _, velocity, body in
+            let damp = max(0, 1 - body.friction * deltaTime)
+            velocity.vx *= damp
+            velocity.vz *= damp
+            velocity.vy -= 9.8 * deltaTime / max(body.mass, 0.001)
+            body.flags |= 1
+        }
+    }
+}
+
+/// Counts down Lifetime.remaining without despawning.
+public struct LifetimeCountdownSystem<W: WorldBackend>: System {
+    public typealias World = W
+    public init() {}
+
+    public mutating func update(world: W, deltaTime: Float) {
+        world.forEachMut(Lifetime.self) { _, lifetime in
+            lifetime.remaining -= deltaTime
+        }
+    }
+}
+
+/// Despawns entities whose Lifetime has expired. Collects first so iteration stays valid.
+public enum LifetimeExpiry {
+    @discardableResult
+    public static func despawnExpired<W: WorldBackend>(in world: W) -> Int {
+        var expired: [Entity] = []
+        world.forEach(Lifetime.self) { entity, lifetime in
+            if lifetime.remaining <= 0 {
+                expired.append(entity)
+            }
+        }
+        for entity in expired {
+            world.destroyEntity(entity)
+        }
+        return expired.count
     }
 }
