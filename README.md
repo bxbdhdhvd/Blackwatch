@@ -25,6 +25,16 @@ world.despawns(entities)
 world.update(deltaTime: 1.0 / 60.0)
 ```
 
+## Live window
+
+Launch the confirmation demo. A macOS window opens on the play `World`. WASD or arrow keys move the cyan player. The camera follows. Orange wanderers, a green scout, crates, and yellow sparks show the simulation running.
+
+```bash
+swift run -c release RoguePlay
+```
+
+Frame order is read input, `world.update(deltaTime:)`, then draw. `PlayerControlSystem` writes player `Velocity` from WASD. Gameplay systems from `Sources/RogueECS/GameSystems.swift` run on the same world. `CameraFollowSystem` follows the player. The renderer draws living entities that have `Position` as colored rectangles. Assets, the window, and audio stay outside the world; sprites store texture ids.
+
 ## Run
 
 ```bash
