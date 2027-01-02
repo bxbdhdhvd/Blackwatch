@@ -4,7 +4,7 @@ import XCTest
 private final class RegisterHealthSystem: System {
     var didRegister = false
 
-    func update(world: inout World, deltaTime: Float) {
+    func update(world: World, deltaTime: Float) {
         if !didRegister {
             world.addSystem(BumpHealthSystem())
             didRegister = true
@@ -13,7 +13,7 @@ private final class RegisterHealthSystem: System {
 }
 
 private struct BumpHealthSystem: System {
-    func update(world: inout World, deltaTime: Float) {
+    func update(world: World, deltaTime: Float) {
         world.forEachMut(Health.self) { _, health in
             health.current += deltaTime
         }
@@ -22,7 +22,7 @@ private struct BumpHealthSystem: System {
 
 final class WorldTests: XCTestCase {
     func testSpawnCreatesLivingEntityWithNameAndVersion() {
-        var world = World()
+        let world = World()
         let entity = world.spawn(name: "scout")
         XCTAssertEqual(entity.name, "scout")
         XCTAssertEqual(entity.version, 1)
@@ -32,7 +32,7 @@ final class WorldTests: XCTestCase {
     }
 
     func testDespawnRemovesEntityAndComponents() {
-        var world = World()
+        let world = World()
         let entity = world.spawn(name: "grunt")
         world.add(Position(x: 3, y: 4), to: entity)
         XCTAssertTrue(world.despawn(entity))
@@ -44,7 +44,7 @@ final class WorldTests: XCTestCase {
     }
 
     func testDespawnsRemovesManyEntities() {
-        var world = World()
+        let world = World()
         let a = world.spawn(name: "a")
         let b = world.spawn(name: "b")
         let c = world.spawn(name: "c")
@@ -60,7 +60,7 @@ final class WorldTests: XCTestCase {
     }
 
     func testStaleHandleRejectedAfterDespawnAndReuse() {
-        var world = World()
+        let world = World()
         let first = world.spawn(name: "first")
         world.add(Position(x: 1, y: 1), to: first)
         world.despawn(first)
@@ -78,7 +78,7 @@ final class WorldTests: XCTestCase {
     }
 
     func testAddGetHasRemoveComponent() {
-        var world = World()
+        let world = World()
         let entity = world.spawn(name: "hero")
         XCTAssertFalse(world.has(Velocity.self, on: entity))
         XCTAssertNil(world.get(Velocity.self, from: entity))
@@ -95,8 +95,24 @@ final class WorldTests: XCTestCase {
         XCTAssertNil(world.get(Velocity.self, from: entity))
     }
 
+    func testEditorRenameWritesThroughWorld() {
+        let world = World()
+        let entity = world.spawn(name: "Unnamed")
+        world.setName("Player Spawn", on: entity)
+        XCTAssertEqual(world.entity(at: entity.index)?.name, "Player Spawn")
+    }
+
+    func testSharedReferenceSeesMutation() {
+        let world = World()
+        let alias = world
+        let entity = world.spawn(name: "shared")
+        alias.add(Health(current: 40, maximum: 100, regenPerSecond: 0), to: entity)
+        XCTAssertEqual(world.get(Health.self, from: entity)?.current, 40)
+        XCTAssertEqual(alias.entityCount, 1)
+    }
+
     func testSystemUpdateMutatesThroughWorld() {
-        var world = World()
+        let world = World()
         let entity = world.spawn(name: "mover")
         world.add(Position(x: 0, y: 0), to: entity)
         world.add(Velocity(dx: 10, dy: 4), to: entity)
@@ -104,7 +120,7 @@ final class WorldTests: XCTestCase {
         world.add(AI(state: 0, targetX: 3, targetY: 2, thinkTimer: 0.01), to: entity)
         world.add(Physics(ax: 2, ay: 0, drag: 0), to: entity)
         world.add(Lifetime(remaining: 1), to: entity)
-        addGameplaySystems(to: &world)
+        addGameplaySystems(to: world)
 
         world.update(deltaTime: 0.5)
 
@@ -131,31 +147,18 @@ final class WorldTests: XCTestCase {
     }
 
     func testLifetimeExpiryDespawnsThroughUpdate() {
-        var world = World()
-        let dying = spawnSimulatedEntity(into: &world, index: 0, lifetime: 0.1)
-        let living = spawnSimulatedEntity(into: &world, index: 1, lifetime: 5)
-        addGameplaySystems(to: &world)
+        let world = World()
+        let dying = spawnSimulatedEntity(into: world, index: 0, lifetime: 0.1)
+        let living = spawnSimulatedEntity(into: world, index: 1, lifetime: 5)
+        addGameplaySystems(to: world)
         world.update(deltaTime: 0.2)
         XCTAssertFalse(world.isAlive(dying))
         XCTAssertTrue(world.isAlive(living))
         XCTAssertEqual(world.entityCount, 1)
     }
 
-    func testCopiedWorldDoesNotShareMutation() {
-        var original = World()
-        let entity = original.spawn(name: "keep")
-        original.add(Position(x: 1, y: 2), to: entity)
-        var copied = original
-        let extra = copied.spawn(name: "extra")
-        copied.add(Position(x: 9, y: 9), to: extra)
-        XCTAssertEqual(original.entityCount, 1)
-        XCTAssertEqual(copied.entityCount, 2)
-        XCTAssertEqual(original.get(Position.self, from: entity), Position(x: 1, y: 2))
-        XCTAssertFalse(original.isAlive(extra))
-    }
-
     func testAddSystemDuringUpdateRunsNextFrame() {
-        var world = World()
+        let world = World()
         let entity = world.spawn(name: "counter")
         world.add(Health(current: 10, maximum: 100, regenPerSecond: 0), to: entity)
         world.addSystem(RegisterHealthSystem())
@@ -171,8 +174,8 @@ final class WorldTests: XCTestCase {
     }
 
     func testSnapshotContainsSpawnedState() {
-        var world = World()
-        _ = spawnSimulatedEntity(into: &world, index: 7, lifetime: 3)
+        let world = World()
+        _ = spawnSimulatedEntity(into: world, index: 7, lifetime: 3)
         let data = WorldSnapshot.serialize(world)
         XCTAssertGreaterThan(data.count, 16)
         XCTAssertEqual(data.prefix(4), Data([0x55, 0x47, 0x4F, 0x52]))

@@ -2,7 +2,7 @@
 public struct MovementSystem: System {
     public init() {}
 
-    public func update(world: inout World, deltaTime: Float) {
+    public func update(world: World, deltaTime: Float) {
         world.forEachMut(Position.self, Velocity.self) { _, position, velocity in
             position.x += velocity.dx * deltaTime
             position.y += velocity.dy * deltaTime
@@ -14,7 +14,7 @@ public struct MovementSystem: System {
 public struct HealthSystem: System {
     public init() {}
 
-    public func update(world: inout World, deltaTime: Float) {
+    public func update(world: World, deltaTime: Float) {
         world.forEachMut(Health.self) { _, health in
             health.current += health.regenPerSecond * deltaTime
             health.current -= 0.25 * deltaTime
@@ -32,7 +32,7 @@ public struct HealthSystem: System {
 public struct AISystem: System {
     public init() {}
 
-    public func update(world: inout World, deltaTime: Float) {
+    public func update(world: World, deltaTime: Float) {
         world.forEachMut(AI.self, Velocity.self, Position.self) { _, ai, velocity, position in
             ai.thinkTimer -= deltaTime
             if ai.thinkTimer <= 0 {
@@ -52,7 +52,7 @@ public struct AISystem: System {
 public struct PhysicsSystem: System {
     public init() {}
 
-    public func update(world: inout World, deltaTime: Float) {
+    public func update(world: World, deltaTime: Float) {
         world.forEachMut(Physics.self, Velocity.self) { _, physics, velocity in
             velocity.dx += physics.ax * deltaTime
             velocity.dy += physics.ay * deltaTime
@@ -67,7 +67,7 @@ public struct PhysicsSystem: System {
 public struct LifetimeCountdownSystem: System {
     public init() {}
 
-    public func update(world: inout World, deltaTime: Float) {
+    public func update(world: World, deltaTime: Float) {
         world.forEachMut(Lifetime.self) { _, lifetime in
             lifetime.remaining -= deltaTime
         }
@@ -78,7 +78,7 @@ public struct LifetimeCountdownSystem: System {
 public struct LifetimeExpirySystem: System {
     public init() {}
 
-    public func update(world: inout World, deltaTime: Float) {
+    public func update(world: World, deltaTime: Float) {
         var expired: [Entity] = []
         world.forEach(Lifetime.self) { entity, lifetime in
             if lifetime.remaining <= 0 {
@@ -92,7 +92,7 @@ public struct LifetimeExpirySystem: System {
 }
 
 /// Registers the gameplay systems in the order a frame should run them.
-public func addGameplaySystems(to world: inout World) {
+public func addGameplaySystems(to world: World) {
     world.addSystem(AISystem())
     world.addSystem(PhysicsSystem())
     world.addSystem(MovementSystem())
@@ -104,7 +104,7 @@ public func addGameplaySystems(to world: inout World) {
 /// Spawns one mixed-role entity used by tests and the 1M benchmark.
 @discardableResult
 public func spawnSimulatedEntity(
-    into world: inout World,
+    into world: World,
     index: Int,
     lifetime: Float
 ) -> Entity {

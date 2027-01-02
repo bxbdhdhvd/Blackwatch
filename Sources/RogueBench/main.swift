@@ -7,7 +7,6 @@ struct Options {
     var warmup: Int = 2
     var repeats: Int = 5
     var outPath: String? = nil
-    var world: String = "struct"
 }
 
 func parseOptions() -> Options {
@@ -24,8 +23,6 @@ func parseOptions() -> Options {
             options.repeats = Int(args.removeFirst()) ?? options.repeats
         case "--out":
             options.outPath = args.removeFirst()
-        case "--world":
-            options.world = args.removeFirst()
         default:
             fputs("Unknown argument \(flag)\n", stderr)
             exit(2)
@@ -70,13 +67,13 @@ func residentBytes() -> UInt64 {
 }
 
 func spawnScene(count: Int, shortLivedFraction: Double) -> (World, [Entity]) {
-    var world = World()
+    let world = World()
     var handles: [Entity] = []
     handles.reserveCapacity(count)
     let shortLived = Int(Double(count) * shortLivedFraction)
     for i in 0..<count {
         let lifetime: Float = i < shortLived ? 0 : 30
-        handles.append(spawnSimulatedEntity(into: &world, index: i, lifetime: lifetime))
+        handles.append(spawnSimulatedEntity(into: world, index: i, lifetime: lifetime))
     }
     return (world, handles)
 }
@@ -121,12 +118,7 @@ func measure(warmup: Int, repeats: Int, setup: () -> Void, body: () -> Void) -> 
 func runBench() {
     let options = parseOptions()
     let n = options.entities
-    if options.world == "class" {
-        runClassBench(options)
-        return
-    }
-
-    print("RogueBench world=struct entities=\(n) warmup=\(options.warmup) repeats=\(options.repeats)")
+    print("RogueBench entities=\(n) warmup=\(options.warmup) repeats=\(options.repeats)")
 
     var results: [String: Any] = [
         "entities": n,
@@ -153,23 +145,23 @@ func runBench() {
     }, body: {
         spawnHandles.reserveCapacity(n)
         for i in 0..<n {
-            spawnHandles.append(spawnSimulatedEntity(into: &spawnWorld, index: i, lifetime: 30))
+            spawnHandles.append(spawnSimulatedEntity(into: spawnWorld, index: i, lifetime: 30))
         }
     })
     record("spawn", spawnMeasure, extra: ["live_entities": spawnWorld.entityCount])
     spawnWorld = World()
     spawnHandles.removeAll(keepingCapacity: false)
 
-    var (world, handles) = spawnScene(count: n, shortLivedFraction: 0)
+    let (world, handles) = spawnScene(count: n, shortLivedFraction: 0)
     precondition(world.entityCount == n)
 
     let memMalloc0 = mallocInUse()
     let memRss0 = residentBytes()
-    var memoryWorld = World()
+    let memoryWorld = World()
     var memoryHandles: [Entity] = []
     memoryHandles.reserveCapacity(n)
     for i in 0..<n {
-        memoryHandles.append(spawnSimulatedEntity(into: &memoryWorld, index: i, lifetime: 30))
+        memoryHandles.append(spawnSimulatedEntity(into: memoryWorld, index: i, lifetime: 30))
     }
     let memMalloc1 = mallocInUse()
     let memRss1 = residentBytes()
@@ -192,32 +184,19 @@ func runBench() {
         "serialize_ms": snapshotMs,
     ]
     print("snapshot bytes=\(snapshot.count) serialize_ms=\(String(format: "%.3f", snapshotMs))")
-    memoryWorld = World()
-    memoryHandles.removeAll(keepingCapacity: false)
 
     let dt: Float = 1.0 / 60.0
 
-    func measureSystem(_ name: String, run: (inout World) -> Void) {
-        var local = world
-        local.makeUnique()
-        let measured = measure(warmup: options.warmup, repeats: options.repeats, setup: {
-            local = world
-            // `world` stays alive, so the copy shares Storage. Force the
-            // clone here, before the clock starts, so system timings do
-            // not include copy-on-write.
-            local.makeUnique()
-        }, body: {
-            run(&local)
+    func measureSystem(_ name: String, run: (World) -> Void) {
+        let measured = measure(warmup: options.warmup, repeats: options.repeats, setup: {}, body: {
+            run(world)
         })
-        let after = checksum(of: local)
-        record(name, measured, extra: ["checksum": after, "live_entities": local.entityCount])
+        record(name, measured, extra: ["checksum": checksum(of: world), "live_entities": world.entityCount])
     }
 
     measureSystem("movement") { w in
-        let system = MovementSystem()
-        system.update(world: &w, deltaTime: dt)
+        MovementSystem().update(world: w, deltaTime: dt)
     }
-
     measureSystem("multi_component_iteration") { w in
         w.forEachMut(Position.self, Velocity.self, Health.self) { _, position, velocity, health in
             position.x += velocity.dx * dt
@@ -225,34 +204,26 @@ func runBench() {
             health.current += 0.001
         }
     }
-
     measureSystem("health") { w in
-        let system = HealthSystem()
-        system.update(world: &w, deltaTime: dt)
+        HealthSystem().update(world: w, deltaTime: dt)
     }
-
     measureSystem("ai") { w in
-        let system = AISystem()
-        system.update(world: &w, deltaTime: dt)
+        AISystem().update(world: w, deltaTime: dt)
     }
-
     measureSystem("physics") { w in
-        let system = PhysicsSystem()
-        system.update(world: &w, deltaTime: dt)
+        PhysicsSystem().update(world: w, deltaTime: dt)
     }
-
     measureSystem("lifetime_countdown") { w in
-        let system = LifetimeCountdownSystem()
-        system.update(world: &w, deltaTime: dt)
+        LifetimeCountdownSystem().update(world: w, deltaTime: dt)
     }
 
     do {
         var samples: [Double] = []
         func once() -> (Double, Int) {
-            var (w, _) = spawnScene(count: n, shortLivedFraction: 0.1)
+            let (w, _) = spawnScene(count: n, shortLivedFraction: 0.1)
             let system = LifetimeExpirySystem()
             let ms = timeOnce {
-                system.update(world: &w, deltaTime: dt)
+                system.update(world: w, deltaTime: dt)
             }
             return (ms, w.entityCount)
         }
@@ -272,7 +243,7 @@ func runBench() {
     do {
         var samples: [Double] = []
         func once() -> Double {
-            var (w, hs) = spawnScene(count: n, shortLivedFraction: 0)
+            let (w, hs) = spawnScene(count: n, shortLivedFraction: 0)
             return timeOnce {
                 for entity in hs {
                     w.despawn(entity)
@@ -287,7 +258,7 @@ func runBench() {
     do {
         var samples: [Double] = []
         func once() -> Double {
-            var (w, hs) = spawnScene(count: n, shortLivedFraction: 0)
+            let (w, hs) = spawnScene(count: n, shortLivedFraction: 0)
             return timeOnce {
                 w.despawns(hs)
             }
@@ -297,13 +268,12 @@ func runBench() {
         record("despawns", (median(samples), samples), extra: ["removed": n])
     }
 
-    addGameplaySystems(to: &world)
+    addGameplaySystems(to: world)
     measureSystem("full_update") { w in
         w.update(deltaTime: dt)
     }
 
     _ = handles
-    _ = checksum(of: world)
 
     if let path = options.outPath {
         let url = URL(fileURLWithPath: path)
