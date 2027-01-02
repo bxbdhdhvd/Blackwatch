@@ -25,6 +25,18 @@ world.despawns(entities)
 world.update(deltaTime: 1.0 / 60.0)
 ```
 
+## Live window
+
+Launch the confirmation demo. A macOS window opens on the play `World` with a third-person Metal view. Blocky R6-style avatars fight on a studded baseplate.
+
+```bash
+swift run -c release RoguePlay
+```
+
+Controls: WASD or arrows move, Space jumps, click or F punches. The camera follows behind the player. Enemy avatars chase, hit back, flash on damage, and despawn at 0 health. The HUD shows player health.
+
+Frame order is read input, `world.update(deltaTime:)`, then draw. Movement, fight AI, combat, avatar posing, death, and camera follow are systems on the play `World`. Assets, the window, and audio stay outside the world; meshes and materials store ids.
+
 ## Run
 
 ```bash
