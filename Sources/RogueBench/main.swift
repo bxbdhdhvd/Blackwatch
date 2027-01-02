@@ -7,6 +7,7 @@ struct Options {
     var warmup: Int = 2
     var repeats: Int = 5
     var outPath: String? = nil
+    var world: String = "struct"
 }
 
 func parseOptions() -> Options {
@@ -23,6 +24,8 @@ func parseOptions() -> Options {
             options.repeats = Int(args.removeFirst()) ?? options.repeats
         case "--out":
             options.outPath = args.removeFirst()
+        case "--world":
+            options.world = args.removeFirst()
         default:
             fputs("Unknown argument \(flag)\n", stderr)
             exit(2)
@@ -118,7 +121,12 @@ func measure(warmup: Int, repeats: Int, setup: () -> Void, body: () -> Void) -> 
 func runBench() {
     let options = parseOptions()
     let n = options.entities
-    print("RogueBench entities=\(n) warmup=\(options.warmup) repeats=\(options.repeats)")
+    if options.world == "class" {
+        runClassBench(options)
+        return
+    }
+
+    print("RogueBench world=struct entities=\(n) warmup=\(options.warmup) repeats=\(options.repeats)")
 
     var results: [String: Any] = [
         "entities": n,

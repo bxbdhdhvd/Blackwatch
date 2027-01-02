@@ -29,5 +29,6 @@ world.update(deltaTime: 1.0 / 60.0)
 ```bash
 swift test -c release
 swift build -c release
-.build/release/RogueBench --entities 1000000 --warmup 2 --repeats 5 --out Benchmarks/results/rogue.json
+.build/release/RogueBench --world struct --entities 1000000 --warmup 2 --repeats 5 --out Benchmarks/results/rogue.json
+.build/release/RogueBench --world class --entities 1000000 --warmup 2 --repeats 5 --out Benchmarks/results/rogue-class.json
 ```
