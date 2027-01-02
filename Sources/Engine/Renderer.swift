@@ -1,156 +1,323 @@
 import AppKit
+import Metal
+import MetalKit
 import RogueECS
+import simd
 
-/// Draws living entities that have `Position`. Texture ids resolve in `Assets`.
+/// Draws living entities that have `Position3` and `MeshRef` with a perspective Metal pass.
 @MainActor
-public final class Renderer {
-    public init() {}
+public final class Renderer: NSObject, MTKViewDelegate {
+    public private(set) var metalReady = false
+    public private(set) var lastError: String?
+
+    private var device: MTLDevice?
+    private var queue: MTLCommandQueue?
+    private var meshPipeline: MTLRenderPipelineState?
+    private var linePipeline: MTLRenderPipelineState?
+    private var depthState: MTLDepthStencilState?
+    private var cubeVertexBuffer: MTLBuffer?
+    private var cubeIndexBuffer: MTLBuffer?
+    private var cubeIndexCount = 0
+    private var gridVertexBuffer: MTLBuffer?
+    private var gridVertexCount = 0
+
+    private var world: World?
+    private var camera: Entity?
+    private var assets: Assets?
+
+    public override init() {
+        super.init()
+        setupMetal()
+    }
+
+    public func attach(to view: MTKView) {
+        view.device = device
+        view.delegate = self
+        if let device {
+            view.depthStencilPixelFormat = .depth32Float
+            _ = device
+        }
+    }
 
     public func draw(
         world: World,
         camera: Entity,
         assets: Assets,
-        bounds: NSRect,
-        fps: Float,
-        hint: String
+        view: MTKView
     ) {
-        NSColor(calibratedRed: 0.08, green: 0.10, blue: 0.14, alpha: 1).setFill()
-        bounds.fill()
+        self.world = world
+        self.camera = camera
+        self.assets = assets
+        view.needsDisplay = true
+        view.draw()
+    }
 
-        let cameraPosition = world.get(Position.self, from: camera) ?? Position()
-        let zoom = CGFloat(world.get(Camera.self, from: camera)?.zoom ?? 48)
-        let origin = NSPoint(x: bounds.midX, y: bounds.midY)
+    public func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
-        drawGrid(camera: cameraPosition, zoom: zoom, origin: origin, bounds: bounds)
+    public func draw(in view: MTKView) {
+        guard metalReady,
+              let world,
+              let camera,
+              let assets,
+              let drawable = view.currentDrawable,
+              let descriptor = view.currentRenderPassDescriptor,
+              let queue,
+              let meshPipeline,
+              let linePipeline,
+              let depthState,
+              let cubeVertexBuffer,
+              let cubeIndexBuffer,
+              let gridVertexBuffer
+        else { return }
+
+        descriptor.depthAttachment.loadAction = .clear
+        descriptor.depthAttachment.storeAction = .dontCare
+        descriptor.depthAttachment.clearDepth = 1
+
+        guard let commandBuffer = queue.makeCommandBuffer(),
+              let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: descriptor)
+        else { return }
+
+        let size = view.drawableSize
+        let aspect = Float(size.width / max(size.height, 1))
+        let eyePose = world.get(Position3.self, from: camera) ?? Position3(x: 0, y: 4.7, z: -8.5)
+        let cameraComponent = world.get(Camera.self, from: camera) ?? Camera()
+        let eye = SIMD3(eyePose.x, eyePose.y, eyePose.z)
+        let target = SIMD3(cameraComponent.lookX, cameraComponent.lookY, cameraComponent.lookZ)
+        let viewMatrix = Math3D.lookAt(eye: eye, target: target, up: SIMD3(0, 1, 0))
+        let projection = Math3D.perspective(
+            fovYDegrees: cameraComponent.fovY,
+            aspect: aspect,
+            near: 0.1,
+            far: 200
+        )
+        let viewProjection = projection * viewMatrix
+
+        encoder.setDepthStencilState(depthState)
+        encoder.setCullMode(.back)
+        encoder.setFrontFacing(.counterClockwise)
+
+        var gridUniforms = Uniforms(
+            mvp: viewProjection,
+            model: matrix_identity_float4x4,
+            color: SIMD4(0.55, 0.62, 0.72, 1),
+            lightDir: SIMD3(0.35, 0.85, 0.25)
+        )
+        encoder.setRenderPipelineState(linePipeline)
+        encoder.setVertexBuffer(gridVertexBuffer, offset: 0, index: 0)
+        encoder.setVertexBytes(&gridUniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
+        encoder.setFragmentBytes(&gridUniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
+        encoder.drawPrimitives(type: .line, vertexStart: 0, vertexCount: gridVertexCount)
+
+        encoder.setRenderPipelineState(meshPipeline)
+        encoder.setVertexBuffer(cubeVertexBuffer, offset: 0, index: 0)
 
         world.forEachEntity { entity in
-            guard let position = world.get(Position.self, from: entity) else { return }
+            guard assets.mesh(id: world.get(MeshRef.self, from: entity)?.meshId ?? 0) != nil,
+                  let pose = world.get(Position3.self, from: entity),
+                  let meshRef = world.get(MeshRef.self, from: entity)
+            else { return }
             if world.has(Camera.self, on: entity) { return }
 
-            let screen = NSPoint(
-                x: origin.x + CGFloat(position.x - cameraPosition.x) * zoom,
-                y: origin.y + CGFloat(position.y - cameraPosition.y) * zoom
+            let rotation = world.get(Rotation3.self, from: entity) ?? Rotation3()
+            let model =
+                Math3D.translation(SIMD3(pose.x, pose.y, pose.z))
+                * Math3D.rotationYawPitchRoll(yaw: rotation.yaw, pitch: rotation.pitch, roll: rotation.roll)
+                * Math3D.scale(SIMD3(meshRef.scaleX, meshRef.scaleY, meshRef.scaleZ))
+            let color = Self.simdColor(assets.texture(id: meshRef.textureId)?.color ?? .white)
+            var uniforms = Uniforms(
+                mvp: viewProjection * model,
+                model: model,
+                color: color,
+                lightDir: SIMD3(0.35, 0.85, 0.25)
             )
-
-            if let sprite = world.get(Sprite.self, from: entity),
-               let texture = assets.texture(id: sprite.textureId) {
-                let width = CGFloat(sprite.width) * zoom
-                let height = CGFloat(sprite.height) * zoom
-                let rect = NSRect(
-                    x: screen.x - width / 2,
-                    y: screen.y - height / 2,
-                    width: width,
-                    height: height
-                )
-                texture.color.setFill()
-                rect.fill()
-                NSColor.white.withAlphaComponent(0.35).setStroke()
-                NSBezierPath(rect: rect).stroke()
-            } else {
-                let size: CGFloat = 10
-                let rect = NSRect(x: screen.x - size / 2, y: screen.y - size / 2, width: size, height: size)
-                NSColor.systemGray.setFill()
-                rect.fill()
-            }
-
-            if let health = world.get(Health.self, from: entity) {
-                let barWidth: CGFloat = max(24, zoom * 0.7)
-                let barHeight: CGFloat = 4
-                let ratio = CGFloat(max(0, min(1, health.current / max(health.maximum, 0.001))))
-                let bar = NSRect(
-                    x: screen.x - barWidth / 2,
-                    y: screen.y + zoom * 0.45,
-                    width: barWidth,
-                    height: barHeight
-                )
-                NSColor.black.withAlphaComponent(0.55).setFill()
-                bar.fill()
-                NSColor.systemGreen.setFill()
-                NSRect(x: bar.minX, y: bar.minY, width: bar.width * ratio, height: bar.height).fill()
-            }
-
-            let label = entity.name as NSString
-            let attrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.monospacedSystemFont(ofSize: 10, weight: .medium),
-                .foregroundColor: NSColor.white.withAlphaComponent(0.9),
-            ]
-            let size = label.size(withAttributes: attrs)
-            label.draw(
-                at: NSPoint(x: screen.x - size.width / 2, y: screen.y - zoom * 0.55 - size.height),
-                withAttributes: attrs
+            encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
+            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
+            encoder.drawIndexedPrimitives(
+                type: .triangle,
+                indexCount: cubeIndexCount,
+                indexType: .uint16,
+                indexBuffer: cubeIndexBuffer,
+                indexBufferOffset: 0
             )
         }
 
-        drawHUD(world: world, camera: cameraPosition, fps: fps, hint: hint, bounds: bounds)
+        encoder.endEncoding()
+        commandBuffer.present(drawable)
+        commandBuffer.commit()
     }
 
-    private func drawGrid(camera: Position, zoom: CGFloat, origin: NSPoint, bounds: NSRect) {
-        NSColor.white.withAlphaComponent(0.08).setStroke()
-        let path = NSBezierPath()
-        path.lineWidth = 1
-
-        let left = camera.x - Float(origin.x / zoom) - 1
-        let right = camera.x + Float(origin.x / zoom) + 1
-        let bottom = camera.y - Float(origin.y / zoom) - 1
-        let top = camera.y + Float(origin.y / zoom) + 1
-
-        var x = floor(left)
-        while x <= right {
-            let sx = origin.x + CGFloat(x - camera.x) * zoom
-            path.move(to: NSPoint(x: sx, y: bounds.minY))
-            path.line(to: NSPoint(x: sx, y: bounds.maxY))
-            x += 1
+    private func setupMetal() {
+        guard let device = MTLCreateSystemDefaultDevice() else {
+            lastError = "Metal device is unavailable"
+            return
         }
-        var y = floor(bottom)
-        while y <= top {
-            let sy = origin.y + CGFloat(y - camera.y) * zoom
-            path.move(to: NSPoint(x: bounds.minX, y: sy))
-            path.line(to: NSPoint(x: bounds.maxX, y: sy))
-            y += 1
-        }
-        path.stroke()
+        self.device = device
+        queue = device.makeCommandQueue()
 
-        NSColor.white.withAlphaComponent(0.22).setStroke()
-        let axes = NSBezierPath()
-        let axisX = origin.x + CGFloat(0 - camera.x) * zoom
-        let axisY = origin.y + CGFloat(0 - camera.y) * zoom
-        axes.move(to: NSPoint(x: axisX, y: bounds.minY))
-        axes.line(to: NSPoint(x: axisX, y: bounds.maxY))
-        axes.move(to: NSPoint(x: bounds.minX, y: axisY))
-        axes.line(to: NSPoint(x: bounds.maxX, y: axisY))
-        axes.stroke()
+        do {
+            let library = try device.makeLibrary(source: Self.shaderSource, options: nil)
+            let meshDescriptor = MTLRenderPipelineDescriptor()
+            meshDescriptor.vertexFunction = library.makeFunction(name: "mesh_vertex")
+            meshDescriptor.fragmentFunction = library.makeFunction(name: "mesh_fragment")
+            meshDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+            meshDescriptor.depthAttachmentPixelFormat = .depth32Float
+            let vertexDescriptor = MTLVertexDescriptor()
+            vertexDescriptor.attributes[0].format = .float3
+            vertexDescriptor.attributes[0].offset = 0
+            vertexDescriptor.attributes[0].bufferIndex = 0
+            vertexDescriptor.attributes[1].format = .float3
+            vertexDescriptor.attributes[1].offset = MemoryLayout<SIMD3<Float>>.stride
+            vertexDescriptor.attributes[1].bufferIndex = 0
+            vertexDescriptor.layouts[0].stride = MemoryLayout<MeshVertex>.stride
+            meshDescriptor.vertexDescriptor = vertexDescriptor
+            meshPipeline = try device.makeRenderPipelineState(descriptor: meshDescriptor)
+
+            let lineDescriptor = MTLRenderPipelineDescriptor()
+            lineDescriptor.vertexFunction = library.makeFunction(name: "line_vertex")
+            lineDescriptor.fragmentFunction = library.makeFunction(name: "line_fragment")
+            lineDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+            lineDescriptor.depthAttachmentPixelFormat = .depth32Float
+            linePipeline = try device.makeRenderPipelineState(descriptor: lineDescriptor)
+        } catch {
+            lastError = "Metal shader compile failed: \(error)"
+            return
+        }
+
+        let depthDescriptor = MTLDepthStencilDescriptor()
+        depthDescriptor.depthCompareFunction = .less
+        depthDescriptor.isDepthWriteEnabled = true
+        depthState = device.makeDepthStencilState(descriptor: depthDescriptor)
+
+        let cube = Self.makeCube()
+        cubeVertexBuffer = device.makeBuffer(
+            bytes: cube.vertices,
+            length: MemoryLayout<MeshVertex>.stride * cube.vertices.count,
+            options: .storageModeShared
+        )
+        cubeIndexBuffer = device.makeBuffer(
+            bytes: cube.indices,
+            length: MemoryLayout<UInt16>.stride * cube.indices.count,
+            options: .storageModeShared
+        )
+        cubeIndexCount = cube.indices.count
+
+        let grid = Self.makeGrid(halfExtent: 16, step: 1)
+        gridVertexBuffer = device.makeBuffer(
+            bytes: grid,
+            length: MemoryLayout<SIMD3<Float>>.stride * grid.count,
+            options: .storageModeShared
+        )
+        gridVertexCount = grid.count
+        metalReady = meshPipeline != nil && linePipeline != nil && cubeVertexBuffer != nil
+        if !metalReady {
+            lastError = lastError ?? "Metal buffers failed to allocate"
+        }
     }
 
-    private func drawHUD(world: World, camera: Position, fps: Float, hint: String, bounds: NSRect) {
-        var playerLine = "player: missing"
-        world.forEach(Player.self) { entity, _ in
-            if let position = world.get(Position.self, from: entity) {
-                playerLine = String(
-                    format: "player %@  index=%u  version=%u  pos=(%.2f, %.2f)",
-                    entity.name,
-                    entity.index,
-                    entity.version,
-                    position.x,
-                    position.y
-                )
+    private static func simdColor(_ color: NSColor) -> SIMD4<Float> {
+        let converted = color.usingColorSpace(.deviceRGB) ?? color
+        return SIMD4(
+            Float(converted.redComponent),
+            Float(converted.greenComponent),
+            Float(converted.blueComponent),
+            Float(converted.alphaComponent)
+        )
+    }
+
+    private static func makeCube() -> (vertices: [MeshVertex], indices: [UInt16]) {
+        let faces: [(SIMD3<Float>, [SIMD3<Float>])] = [
+            (SIMD3(0, 0, 1), [SIMD3(-0.5, -0.5, 0.5), SIMD3(0.5, -0.5, 0.5), SIMD3(0.5, 0.5, 0.5), SIMD3(-0.5, 0.5, 0.5)]),
+            (SIMD3(0, 0, -1), [SIMD3(0.5, -0.5, -0.5), SIMD3(-0.5, -0.5, -0.5), SIMD3(-0.5, 0.5, -0.5), SIMD3(0.5, 0.5, -0.5)]),
+            (SIMD3(0, 1, 0), [SIMD3(-0.5, 0.5, 0.5), SIMD3(0.5, 0.5, 0.5), SIMD3(0.5, 0.5, -0.5), SIMD3(-0.5, 0.5, -0.5)]),
+            (SIMD3(0, -1, 0), [SIMD3(-0.5, -0.5, -0.5), SIMD3(0.5, -0.5, -0.5), SIMD3(0.5, -0.5, 0.5), SIMD3(-0.5, -0.5, 0.5)]),
+            (SIMD3(1, 0, 0), [SIMD3(0.5, -0.5, 0.5), SIMD3(0.5, -0.5, -0.5), SIMD3(0.5, 0.5, -0.5), SIMD3(0.5, 0.5, 0.5)]),
+            (SIMD3(-1, 0, 0), [SIMD3(-0.5, -0.5, -0.5), SIMD3(-0.5, -0.5, 0.5), SIMD3(-0.5, 0.5, 0.5), SIMD3(-0.5, 0.5, -0.5)]),
+        ]
+        var vertices: [MeshVertex] = []
+        var indices: [UInt16] = []
+        for (normal, corners) in faces {
+            let base = UInt16(vertices.count)
+            for corner in corners {
+                vertices.append(MeshVertex(position: corner, normal: normal))
             }
+            indices.append(contentsOf: [base, base + 1, base + 2, base, base + 2, base + 3])
         }
-
-        let lines = [
-            "Blackwatch  ·  rogue ECS live demo",
-            String(format: "entities %d    fps %.0f    camera (%.2f, %.2f)", world.entityCount, fps, camera.x, camera.y),
-            playerLine,
-            hint,
-        ]
-
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedSystemFont(ofSize: 12, weight: .regular),
-            .foregroundColor: NSColor.white,
-        ]
-        var y = bounds.maxY - 22
-        for line in lines {
-            (line as NSString).draw(at: NSPoint(x: 14, y: y), withAttributes: attrs)
-            y -= 16
-        }
+        return (vertices, indices)
     }
+
+    private static func makeGrid(halfExtent: Int, step: Int) -> [SIMD3<Float>] {
+        var lines: [SIMD3<Float>] = []
+        let extent = Float(halfExtent)
+        var i = -halfExtent
+        while i <= halfExtent {
+            let v = Float(i)
+            lines.append(SIMD3(-extent, 0, v))
+            lines.append(SIMD3(extent, 0, v))
+            lines.append(SIMD3(v, 0, -extent))
+            lines.append(SIMD3(v, 0, extent))
+            i += step
+        }
+        return lines
+    }
+
+    private static let shaderSource = """
+    #include <metal_stdlib>
+    using namespace metal;
+
+    struct MeshVertex {
+        float3 position [[attribute(0)]];
+        float3 normal [[attribute(1)]];
+    };
+
+    struct Uniforms {
+        float4x4 mvp;
+        float4x4 model;
+        float4 color;
+        float3 lightDir;
+        float pad;
+    };
+
+    struct VSOut {
+        float4 position [[position]];
+        float3 normal;
+    };
+
+    vertex VSOut mesh_vertex(MeshVertex in [[stage_in]], constant Uniforms& u [[buffer(1)]]) {
+        VSOut out;
+        out.position = u.mvp * float4(in.position, 1.0);
+        out.normal = (u.model * float4(in.normal, 0.0)).xyz;
+        return out;
+    }
+
+    fragment float4 mesh_fragment(VSOut in [[stage_in]], constant Uniforms& u [[buffer(1)]]) {
+        float3 n = normalize(in.normal);
+        float ndotl = saturate(dot(n, normalize(u.lightDir)));
+        float lighting = 0.30 + 0.70 * ndotl;
+        return float4(u.color.rgb * lighting, 1.0);
+    }
+
+    vertex float4 line_vertex(const device float3* positions [[buffer(0)]],
+                              constant Uniforms& u [[buffer(1)]],
+                              uint vid [[vertex_id]]) {
+        return u.mvp * float4(positions[vid], 1.0);
+    }
+
+    fragment float4 line_fragment(constant Uniforms& u [[buffer(1)]]) {
+        return u.color;
+    }
+    """
+}
+
+private struct MeshVertex {
+    var position: SIMD3<Float>
+    var normal: SIMD3<Float>
+}
+
+private struct Uniforms {
+    var mvp: simd_float4x4
+    var model: simd_float4x4
+    var color: SIMD4<Float>
+    var lightDir: SIMD3<Float>
+    var pad: Float = 0
 }

@@ -1,13 +1,13 @@
 import AppKit
 
-/// Solid fill used as a stand-in texture. Bytes live here; components store the id.
+/// Solid fill used as a stand-in material. Bytes live here; components store the id.
 public struct Texture {
     public var id: UInt32
     public var name: String
     public var color: NSColor
 }
 
-/// Mesh stand-in. The demo draws sprites; the table still owns mesh ids.
+/// Mesh stand-in. The GPU buffers live in `Renderer`; this table owns the id.
 public struct Mesh {
     public var id: UInt32
     public var name: String

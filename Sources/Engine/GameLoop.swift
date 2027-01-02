@@ -22,22 +22,27 @@ public final class GameLoop: NSObject {
     private var sparkSpawner: SparkSpawnSystem
 
     public override init() {
-        window = Window(title: "Blackwatch — rogue ECS", width: 960, height: 640)
+        window = Window(title: "Blackwatch — rogue ECS 3D", width: 960, height: 640)
         world = World()
         let handles = PlayScene.populate(world: world, assets: assets)
         player = handles.player
         camera = handles.camera
-        sparkSpawner = SparkSpawnSystem(textureId: handles.sparkTexture, targetCount: 8, player: handles.player)
+        sparkSpawner = SparkSpawnSystem(
+            meshId: handles.cubeMesh,
+            textureId: handles.sparkTexture,
+            targetCount: 8,
+            player: handles.player
+        )
         super.init()
 
         world.addSystem(PlayerControlSystem(input: input, speed: 6))
         addGameplaySystems(to: world)
+        world.addSystem(PoseBridgeSystem())
+        world.addSystem(Movement3System())
         world.addSystem(sparkSpawner)
         world.addSystem(CameraFollowSystem())
 
-        window.view.drawHandler = { [weak self] bounds in
-            self?.draw(in: bounds)
-        }
+        renderer.attach(to: window.metalView)
         window.onClose = {
             NSApp.terminate(nil)
         }
@@ -46,10 +51,14 @@ public final class GameLoop: NSObject {
     public func start() {
         window.show()
         lastTimestamp = 0
-        let link = window.view.displayLink(target: self, selector: #selector(step(_:)))
+        let link = window.metalView.displayLink(target: self, selector: #selector(step(_:)))
         link.add(to: .main, forMode: .common)
         displayLink = link
-        fputs("RoguePlay window open. WASD or arrows move the player.\n", stderr)
+        if renderer.metalReady {
+            fputs("RoguePlay 3D window open. WASD moves on the ground. Space/Q up, Shift/E down.\n", stderr)
+        } else {
+            fputs("RoguePlay Metal failed: \(renderer.lastError ?? "unknown")\n", stderr)
+        }
     }
 
     @objc private func step(_ link: CADisplayLink) {
@@ -79,18 +88,40 @@ public final class GameLoop: NSObject {
         if let liveCamera = world.entity(at: camera.index) {
             camera = liveCamera
         }
-        window.view.needsDisplay = true
+        updateHUD()
+        renderer.draw(world: world, camera: camera, assets: assets, view: window.metalView)
+        window.hudView.needsDisplay = true
         _ = audio
     }
 
-    private func draw(in bounds: NSRect) {
-        renderer.draw(
-            world: world,
-            camera: camera,
-            assets: assets,
-            bounds: bounds,
-            fps: fps,
-            hint: "WASD or arrows move the cyan player. Orange wanderers, green scout, crates, yellow sparks."
-        )
+    private func updateHUD() {
+        var playerLine = "player: missing"
+        world.forEach(Player.self) { entity, _ in
+            if let position = world.get(Position3.self, from: entity) {
+                playerLine = String(
+                    format: "player %@  index=%u  version=%u  pos=(%.2f, %.2f, %.2f)",
+                    entity.name,
+                    entity.index,
+                    entity.version,
+                    position.x,
+                    position.y,
+                    position.z
+                )
+            }
+        }
+        let cameraPose = world.get(Position3.self, from: camera) ?? Position3()
+        window.hudView.lines = [
+            "Blackwatch  ·  rogue ECS 3D live demo",
+            String(
+                format: "entities %d    fps %.0f    camera (%.2f, %.2f, %.2f)",
+                world.entityCount,
+                fps,
+                cameraPose.x,
+                cameraPose.y,
+                cameraPose.z
+            ),
+            playerLine,
+            "WASD ground  ·  Space/Q up  ·  Shift/E down. Cubes, floor grid, perspective camera.",
+        ]
     }
 }
