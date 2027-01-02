@@ -1,13 +1,14 @@
 import AppKit
 import MetalKit
 
-/// OS window, Metal view, HUD overlay, and the keys currently held.
+/// OS window, Metal view, HUD overlay, and the keys / mouse currently held.
 @MainActor
 public final class Window: NSObject, NSWindowDelegate {
     public let nsWindow: NSWindow
     public let metalView: MetalPlayView
     public let hudView: HUDView
     public private(set) var heldKeys: Set<UInt16> = []
+    public private(set) var mouseLeftDown = false
     public var onClose: (() -> Void)?
 
     public var drawableSize: NSSize {
@@ -35,7 +36,7 @@ public final class Window: NSObject, NSWindowDelegate {
         nsWindow.delegate = self
         nsWindow.isReleasedWhenClosed = false
         nsWindow.center()
-        nsWindow.setFrameAutosaveName("BlackwatchRoguePlay3D")
+        nsWindow.setFrameAutosaveName("BlackwatchRoguePlayFight")
         metalView.owner = self
         hudView.owner = self
     }
@@ -58,8 +59,13 @@ public final class Window: NSObject, NSWindowDelegate {
         }
     }
 
+    fileprivate func noteMouse(down: Bool) {
+        mouseLeftDown = down
+    }
+
     public func windowDidResignKey(_ notification: Notification) {
         heldKeys.removeAll()
+        mouseLeftDown = false
     }
 
     public func windowWillClose(_ notification: Notification) {
@@ -67,7 +73,7 @@ public final class Window: NSObject, NSWindowDelegate {
     }
 }
 
-/// Metal view that records key down and key up for the input snapshot.
+/// Metal view that records key down, key up, and left mouse for the input snapshot.
 @MainActor
 public final class MetalPlayView: MTKView {
     weak var owner: Window?
@@ -78,7 +84,7 @@ public final class MetalPlayView: MTKView {
         super.init(frame: frameRect, device: device ?? MTLCreateSystemDefaultDevice())
         colorPixelFormat = .bgra8Unorm
         depthStencilPixelFormat = .depth32Float
-        clearColor = MTLClearColor(red: 0.07, green: 0.09, blue: 0.13, alpha: 1)
+        clearColor = MTLClearColor(red: 0.53, green: 0.75, blue: 0.92, alpha: 1)
         isPaused = true
         enableSetNeedsDisplay = true
         framebufferOnly = true
@@ -96,17 +102,23 @@ public final class MetalPlayView: MTKView {
         owner?.noteKey(event.keyCode, down: false)
     }
 
-    public override func flagsChanged(with event: NSEvent) {
-        let shiftDown = event.modifierFlags.contains(.shift)
-        owner?.noteKey(Key.shift, down: shiftDown)
+    public override func mouseDown(with event: NSEvent) {
+        owner?.noteMouse(down: true)
+        window?.makeFirstResponder(self)
+    }
+
+    public override func mouseUp(with event: NSEvent) {
+        owner?.noteMouse(down: false)
     }
 }
 
-/// Transparent overlay for the HUD. Clicks pass through to the Metal view.
+/// Overlay for HUD text and health bars. Clicks pass through to the Metal view.
 @MainActor
 public final class HUDView: NSView {
     weak var owner: Window?
     var lines: [String] = []
+    var playerHealth: Float = 1
+    var playerMaxHealth: Float = 1
 
     public override var isOpaque: Bool { false }
 
@@ -124,5 +136,14 @@ public final class HUDView: NSView {
             (line as NSString).draw(at: NSPoint(x: 14, y: y), withAttributes: attrs)
             y -= 16
         }
+
+        let bar = NSRect(x: 14, y: 16, width: 220, height: 16)
+        NSColor.black.withAlphaComponent(0.55).setFill()
+        bar.fill()
+        let ratio = CGFloat(max(0, min(1, playerHealth / max(playerMaxHealth, 0.001))))
+        NSColor(calibratedRed: 0.25, green: 0.85, blue: 0.32, alpha: 1).setFill()
+        NSRect(x: bar.minX, y: bar.minY, width: bar.width * ratio, height: bar.height).fill()
+        let label = String(format: "HP %.0f / %.0f", playerHealth, playerMaxHealth) as NSString
+        label.draw(at: NSPoint(x: 20, y: 16), withAttributes: attrs)
     }
 }

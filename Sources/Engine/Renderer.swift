@@ -100,7 +100,7 @@ public final class Renderer: NSObject, MTKViewDelegate {
         var gridUniforms = Uniforms(
             mvp: viewProjection,
             model: matrix_identity_float4x4,
-            color: SIMD4(0.55, 0.62, 0.72, 1),
+            color: SIMD4(0.22, 0.42, 0.18, 1),
             lightDir: SIMD3(0.35, 0.85, 0.25)
         )
         encoder.setRenderPipelineState(linePipeline)
@@ -124,7 +124,13 @@ public final class Renderer: NSObject, MTKViewDelegate {
                 Math3D.translation(SIMD3(pose.x, pose.y, pose.z))
                 * Math3D.rotationYawPitchRoll(yaw: rotation.yaw, pitch: rotation.pitch, roll: rotation.roll)
                 * Math3D.scale(SIMD3(meshRef.scaleX, meshRef.scaleY, meshRef.scaleZ))
-            let color = Self.simdColor(assets.texture(id: meshRef.textureId)?.color ?? .white)
+            var color = Self.simdColor(assets.texture(id: meshRef.textureId)?.color ?? .white)
+            if let part = world.get(BodyPart.self, from: entity) {
+                let parent = Entity(index: part.parentIndex, name: "", version: part.parentVersion)
+                if let flash = world.get(HitFlash.self, from: parent), flash.remaining > 0 {
+                    color = SIMD4(1, 0.35, 0.28, 1)
+                }
+            }
             var uniforms = Uniforms(
                 mvp: viewProjection * model,
                 model: model,

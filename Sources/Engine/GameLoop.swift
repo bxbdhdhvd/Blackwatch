@@ -19,27 +19,24 @@ public final class GameLoop: NSObject {
     private var displayLink: CADisplayLink?
     private var lastTimestamp: CFTimeInterval = 0
     private var fps: Float = 60
-    private var sparkSpawner: SparkSpawnSystem
+    private var respawner: EnemyRespawnSystem
 
     public override init() {
-        window = Window(title: "Blackwatch — rogue ECS 3D", width: 960, height: 640)
+        window = Window(title: "Blackwatch — rogue ECS fight", width: 1024, height: 680)
         world = World()
         let handles = PlayScene.populate(world: world, assets: assets)
         player = handles.player
         camera = handles.camera
-        sparkSpawner = SparkSpawnSystem(
-            meshId: handles.cubeMesh,
-            textureId: handles.sparkTexture,
-            targetCount: 8,
-            player: handles.player
-        )
+        respawner = EnemyRespawnSystem(meshId: handles.cubeMesh, skins: handles.enemySkins)
         super.init()
 
-        world.addSystem(PlayerControlSystem(input: input, speed: 6))
-        addGameplaySystems(to: world)
-        world.addSystem(PoseBridgeSystem())
+        world.addSystem(PlayerControlSystem(input: input, speed: 8))
+        world.addSystem(FightAISystem())
+        world.addSystem(CombatSystem(input: input))
         world.addSystem(Movement3System())
-        world.addSystem(sparkSpawner)
+        world.addSystem(AvatarPoseSystem())
+        world.addSystem(DeathSystem())
+        world.addSystem(respawner)
         world.addSystem(CameraFollowSystem())
 
         renderer.attach(to: window.metalView)
@@ -55,7 +52,7 @@ public final class GameLoop: NSObject {
         link.add(to: .main, forMode: .common)
         displayLink = link
         if renderer.metalReady {
-            fputs("RoguePlay 3D window open. WASD moves on the ground. Space/Q up, Shift/E down.\n", stderr)
+            fputs("RoguePlay fight window open. WASD move, Space jump, click or F to punch.\n", stderr)
         } else {
             fputs("RoguePlay Metal failed: \(renderer.lastError ?? "unknown")\n", stderr)
         }
@@ -84,6 +81,10 @@ public final class GameLoop: NSObject {
         world.update(deltaTime: deltaTime)
         if let live = world.entity(at: player.index) {
             player = live
+        } else {
+            world.forEach(Player.self) { entity, _ in
+                self.player = entity
+            }
         }
         if let liveCamera = world.entity(at: camera.index) {
             camera = liveCamera
@@ -96,6 +97,8 @@ public final class GameLoop: NSObject {
 
     private func updateHUD() {
         var playerLine = "player: missing"
+        var health: Float = 0
+        var maxHealth: Float = 100
         world.forEach(Player.self) { entity, _ in
             if let position = world.get(Position3.self, from: entity) {
                 playerLine = String(
@@ -108,20 +111,24 @@ public final class GameLoop: NSObject {
                     position.z
                 )
             }
+            if let hp = world.get(Health.self, from: entity) {
+                health = hp.current
+                maxHealth = hp.maximum
+            }
         }
-        let cameraPose = world.get(Position3.self, from: camera) ?? Position3()
+        var enemies: [String] = []
+        world.forEach(Enemy.self) { entity, _ in
+            let hp = world.get(Health.self, from: entity)?.current ?? 0
+            enemies.append(String(format: "%@ %.0f", entity.name, hp))
+        }
+        window.hudView.playerHealth = health
+        window.hudView.playerMaxHealth = maxHealth
         window.hudView.lines = [
-            "Blackwatch  ·  rogue ECS 3D live demo",
-            String(
-                format: "entities %d    fps %.0f    camera (%.2f, %.2f, %.2f)",
-                world.entityCount,
-                fps,
-                cameraPose.x,
-                cameraPose.y,
-                cameraPose.z
-            ),
+            "Blackwatch  ·  rogue ECS Roblox-style fight",
+            String(format: "entities %d    fps %.0f    enemies %d", world.entityCount, fps, enemies.count),
             playerLine,
-            "WASD ground  ·  Space/Q up  ·  Shift/E down. Cubes, floor grid, perspective camera.",
+            enemies.isEmpty ? "enemies: none" : "enemies: " + enemies.joined(separator: "   "),
+            "WASD move  ·  Space jump  ·  click or F punch. Enemies chase and hit back.",
         ]
     }
 }
