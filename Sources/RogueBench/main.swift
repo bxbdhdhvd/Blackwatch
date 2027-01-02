@@ -191,8 +191,13 @@ func runBench() {
 
     func measureSystem(_ name: String, run: (inout World) -> Void) {
         var local = world
+        local.makeUnique()
         let measured = measure(warmup: options.warmup, repeats: options.repeats, setup: {
             local = world
+            // `world` stays alive, so the copy shares Storage. Force the
+            // clone here, before the clock starts, so system timings do
+            // not include copy-on-write.
+            local.makeUnique()
         }, body: {
             run(&local)
         })

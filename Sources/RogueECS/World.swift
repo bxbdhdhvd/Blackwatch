@@ -43,6 +43,13 @@ public struct World {
     public var entityCount: Int { storage.entityCount }
     public var systemCount: Int { storage.systems.count }
 
+    /// Copies storage now if this `World` shares it with another value.
+    /// Call this before timing a mutation so the clock does not include
+    /// the copy-on-write clone.
+    public mutating func makeUnique() {
+        ensureUnique()
+    }
+
     private mutating func ensureUnique() {
         if !isKnownUniquelyReferenced(&storage) {
             storage = storage.clone()
@@ -165,6 +172,8 @@ public struct World {
 
     /// Runs every system once. Systems are lifted out of the world for the
     /// duration of the call so each one can take `world` as `inout`.
+    /// A system registered with `addSystem` during this update is kept and
+    /// runs on the next frame.
     public mutating func update(deltaTime: Float) {
         ensureUnique()
         let running = storage.systems
@@ -172,7 +181,9 @@ public struct World {
         for i in running.indices {
             running[i].update(world: &self, deltaTime: deltaTime)
         }
+        let registeredDuringUpdate = storage.systems
         storage.systems = running
+        storage.systems.append(contentsOf: registeredDuringUpdate)
     }
 
     // MARK: - Iteration used by systems

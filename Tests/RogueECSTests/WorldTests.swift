@@ -1,6 +1,25 @@
 import XCTest
 @testable import RogueECS
 
+private final class RegisterHealthSystem: System {
+    var didRegister = false
+
+    func update(world: inout World, deltaTime: Float) {
+        if !didRegister {
+            world.addSystem(BumpHealthSystem())
+            didRegister = true
+        }
+    }
+}
+
+private struct BumpHealthSystem: System {
+    func update(world: inout World, deltaTime: Float) {
+        world.forEachMut(Health.self) { _, health in
+            health.current += deltaTime
+        }
+    }
+}
+
 final class WorldTests: XCTestCase {
     func testSpawnCreatesLivingEntityWithNameAndVersion() {
         var world = World()
@@ -133,6 +152,22 @@ final class WorldTests: XCTestCase {
         XCTAssertEqual(copied.entityCount, 2)
         XCTAssertEqual(original.get(Position.self, from: entity), Position(x: 1, y: 2))
         XCTAssertFalse(original.isAlive(extra))
+    }
+
+    func testAddSystemDuringUpdateRunsNextFrame() {
+        var world = World()
+        let entity = world.spawn(name: "counter")
+        world.add(Health(current: 10, maximum: 100, regenPerSecond: 0), to: entity)
+        world.addSystem(RegisterHealthSystem())
+        XCTAssertEqual(world.systemCount, 1)
+
+        world.update(deltaTime: 1)
+        XCTAssertEqual(world.systemCount, 2)
+        XCTAssertEqual(world.get(Health.self, from: entity)?.current, 10)
+
+        world.update(deltaTime: 1)
+        XCTAssertEqual(world.systemCount, 2)
+        XCTAssertEqual(world.get(Health.self, from: entity)?.current, 11)
     }
 
     func testSnapshotContainsSpawnedState() {
